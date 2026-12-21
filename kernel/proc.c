@@ -5,11 +5,11 @@
 #include "spinlock.h"
 #include "proc.h"
 #include "defs.h"
-
+#include "procinfo.h"
 struct cpu cpus[NCPU];
 
 struct proc proc[NPROC];
-
+extern uint ticks;
 struct proc *initproc;
 
 int nextpid = 1;
@@ -145,7 +145,12 @@ found:
   memset(&p->context, 0, sizeof(p->context));
   p->context.ra = (uint64)forkret;
   p->context.sp = p->kstack + PGSIZE;
-
+  
+  p->priority = 10;
+  p->ctime = ticks;
+  p->rtime = 0;
+  p->nsched = 0;
+  
   return p;
 }
 
@@ -700,4 +705,36 @@ procdump(void)
     printk("%d %s %s", p->pid, state, p->name);
     printk("\n");
   }
+}
+int
+getprocinfo(int pid, uint64 addr)
+{
+  struct proc *p;
+  struct procinfo info;
+
+  if(pid <= 0)
+    pid = myproc()->pid;
+  memset(&info, 0, sizeof(info));
+
+  acquire(&wait_lock);
+  for(p = proc; p < &proc[NPROC]; p++){
+    acquire(&p->lock);
+    if(p->state != UNUSED && p->pid == pid){
+      info.pid = p->pid;
+      info.ppid = p->parent ? p->parent->pid : 0;
+      info.state = p->state;
+      info.priority = p->priority;
+      info.ctime = p->ctime;
+      info.rtime = p->rtime;
+      info.nsched = p->nsched;
+      info.sz = p->sz;
+      safestrcpy(info.name, p->name, sizeof(info.name));
+      release(&p->lock);
+      release(&wait_lock);
+      return copyout(myproc()->pagetable, myproc()->sz, addr, (char *)&info, sizeof(info));
+    }
+    release(&p->lock);
+  }
+  release(&wait_lock);
+  return -1;
 }

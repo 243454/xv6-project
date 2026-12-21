@@ -88,7 +88,15 @@ sys_pause(void)
   release(&tickslock);
   return 0;
 }
-
+uint64
+sys_getprocinfo(void)
+{
+  int pid;
+  uint64 addr;
+  argint(0, &pid);
+  argaddr(1, &addr);
+  return getprocinfo(pid, addr);
+}
 uint64
 sys_kill(void)
 {
