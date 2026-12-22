@@ -455,6 +455,7 @@ scheduler(void)
         // before jumping back to us.
         p->state = RUNNING;
         c->proc = p;
+	p->nsched++;
         swtch(&c->context, &p->context);
 
         // Don't re-enable interrupts on release.
@@ -737,4 +738,15 @@ getprocinfo(int pid, uint64 addr)
   }
   release(&wait_lock);
   return -1;
+}
+void
+updatertime(void)
+{
+  struct proc *p;
+  for(p = proc; p < &proc[NPROC]; p++){
+    acquire(&p->lock);
+    if(p->state == RUNNING)
+      p->rtime++;
+    release(&p->lock);
+  }
 }
