@@ -132,6 +132,7 @@ mkfs/mkfs: mkfs/mkfs.c $K/fs.h $K/param.h
 
 UPROGS=\
         $U/_pinfo\
+        $U/_gp\
         $U/_ptop\
 	$U/_cat\
 	$U/_echo\
