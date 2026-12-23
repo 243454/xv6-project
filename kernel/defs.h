@@ -80,6 +80,7 @@ void            printkinit(void);
 
 // proc.c
 int getprocinfo(int, uint64);
+int             setpriority(int, int);
 int             cpuid(void);
 void            kexit(int);
 int             kfork(void);

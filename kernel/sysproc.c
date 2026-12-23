@@ -98,6 +98,14 @@ sys_getprocinfo(void)
   return getprocinfo(pid, addr);
 }
 uint64
+sys_setpriority(void)
+{
+  int pid, priority;
+  argint(0, &pid);
+  argint(1, &priority);
+  return setpriority(pid, priority);
+}
+uint64
 sys_kill(void)
 {
   int pid;

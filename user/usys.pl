@@ -20,7 +20,8 @@ sub entry {
     print " ecall\n";
     print " ret\n";
 }
-entry("getprocinfo");	
+entry("getprocinfo");
+entry("setpriority");
 entry("fork");
 entry("exit");
 entry("wait");

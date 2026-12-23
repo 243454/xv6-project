@@ -1,4 +1,3 @@
-
 // Saved registers for kernel context switches.
 struct context {
   uint64 ra;
@@ -102,8 +101,10 @@ struct proc {
   struct file *ofile[NOFILE];  // Open files
   struct inode *cwd;           // Current directory
   char name[16];               // Process name (debugging)
-  int priority;                // lower number = higher priority (default10)
+  int priority;                // lower number = higher priority (default 10)
   uint ctime;                  // tick when created
   uint rtime;                  // ticks spent running
   uint nsched;                 // times scheduled
+  int wtime;                   // ticks spent waiting in RUNNABLE state (for aging)
+  int base_prio;               // original priority before aging
 };

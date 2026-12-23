@@ -150,6 +150,8 @@ found:
   p->ctime = ticks;
   p->rtime = 0;
   p->nsched = 0;
+  p->base_prio = 10;
+  p->wtime = 0;
   
   return p;
 }
@@ -447,16 +449,47 @@ scheduler(void)
     intr_off();
 
     int found = 0;
+    struct proc *best = 0;
+    int best_prio = 999;
+
+    // 1. Find the RUNNABLE process with the lowest priority number
     for (p = proc; p < &proc[NPROC]; p++) {
       acquire(&p->lock);
       if (p->state == RUNNABLE) {
-        // Switch to chosen process.  It is the process's job
-        // to release its lock and then reacquire it
-        // before jumping back to us.
-        p->state = RUNNING;
-        c->proc = p;
-	p->nsched++;
-        swtch(&c->context, &p->context);
+        if (best == 0 || p->priority < best_prio) {
+          best = p;
+          best_prio = p->priority;
+        }
+      }
+      release(&p->lock);
+    }
+
+    if (best != 0) {
+      // 2. Apply aging to waiting RUNNABLE processes to prevent starvation
+      for (p = proc; p < &proc[NPROC]; p++) {
+        if (p == best)
+          continue;
+        acquire(&p->lock);
+        if (p->state == RUNNABLE) {
+          p->wtime++;
+          if (p->wtime >= 10) {
+            if (p->priority > 0)
+              p->priority--;
+            p->wtime = 0;
+          }
+        }
+        release(&p->lock);
+      }
+
+      // 3. Run the chosen process and reset its aging/priority
+      acquire(&best->lock);
+      if (best->state == RUNNABLE) {
+        best->state = RUNNING;
+        best->wtime = 0;
+        best->priority = best->base_prio;
+        c->proc = best;
+        best->nsched++;
+        swtch(&c->context, &best->context);
 
         // Don't re-enable interrupts on release.
         mycpu()->intena = 0;
@@ -466,7 +499,7 @@ scheduler(void)
         c->proc = 0;
         found = 1;
       }
-      release(&p->lock);
+      release(&best->lock);
     }
     if (found == 0) {
       // nothing to run; stop running on this core until an interrupt.
@@ -749,4 +782,27 @@ updatertime(void)
       p->rtime++;
     release(&p->lock);
   }
+}
+int
+setpriority(int pid, int priority)
+{
+  struct proc *p;
+  int old = -1;
+
+  if (priority < 0 || priority > 20)
+    return -1;
+
+  for (p = proc; p < &proc[NPROC]; p++) {
+    acquire(&p->lock);
+    if (p->state != UNUSED && p->pid == pid) {
+      old = p->priority;
+      p->priority = priority;
+      p->base_prio = priority;
+      p->wtime = 0;
+      release(&p->lock);
+      return old;
+    }
+    release(&p->lock);
+  }
+  return -1;
 }
